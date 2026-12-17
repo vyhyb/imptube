@@ -23,6 +23,8 @@ class MeasurementResults:
     alpha: np.ndarray                           # absorption coefficient
     reflection_factor: np.ndarray | None = None # complex reflection factor
     surface_impedance: np.ndarray | None = None # complex surface impedance (Pa·s/m)
+    name: str | None = None
+    description: str | None = None
     env: EnvironmentalConditions | None = None
     bc: BoundaryConditions | None = None
 
@@ -39,6 +41,8 @@ class MeasurementResults:
             "has_surface_impedance": self.surface_impedance is not None,
             "has_env": self.env is not None,
             "has_bc": self.bc is not None,
+            "name": self.name if self.name is not None else "",
+            "description": self.description if self.description is not None else "",
         }
 
         if self.reflection_factor is not None:
@@ -93,6 +97,8 @@ class MeasurementResults:
                     if bool(data["has_surface_impedance"])
                     else None
                 ),
+                name=data["name"].item() if data["name"].item() else None,
+                description=data["description"].item() if data["description"].item() else None,
                 env=env,
                 bc=bc,
             )

@@ -34,7 +34,8 @@ atm_pressure = 101300  # Atmospheric pressure in Pascal
 tube = imp.Tube(
     further_mic_dist=0.4,
     closer_mic_dist=0.1,
-    freq_limit=1000
+    freq_limit=1000,
+    diameter=0.1
 )
 
 measurement = imp.Measurement(device=15)  # Create an instance of the Measurement class
@@ -58,11 +59,11 @@ tf = imp.transfer_function(p11, p12)
 
 # Correct the transfer function using the calibration factor
 tf_corrected = tf / cf  
-tf_I, tf_R = imp.tf_i_r(temp, freqs, tube.mic_spacing)
+tf_I, tf_R = imp.tf_i_r(temp, freqs, tube.mic_spacing, tube.diameter)
 
 # Calculate the reflection factor, absorption coefficient and 
 # surface impedance based on the transfer function and other parameters
-refl_factor = imp.reflection_factor(tf_I, tf_R, tf_corrected, temp, freqs, tube.closer_mic_dist)  
+refl_factor = imp.reflection_factor(tf_I, tf_R, tf_corrected, temp, freqs, tube.further_mic_dist, tube.diameter)  
 
 absorption_coeff = imp.absorption_coefficient(refl_factor)
 
@@ -77,7 +78,8 @@ import imptube as imp
 tube = imp.Tube(
     further_mic_dist=0.3,
     closer_mic_dist=0.1,
-    freq_limit=1000)
+    freq_limit=1000,
+    diameter=0.1)
 
 measurement = imp.Measurement(device=15)
 
@@ -143,4 +145,13 @@ from .processing.signal_proc import (
     reflection_factor, 
     absorption_coefficient, 
     surface_impedance
+)
+
+from .processing.calibration import (
+    MicPositionFitResult,
+    PhaseDelayFitResult,
+    LoopbackDelayResult,
+    fit_mic_positions_rigid,
+    fit_phase_delay_rigid,
+    loopback_delay_test,
 )

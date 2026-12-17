@@ -28,3 +28,12 @@ from .signal_proc import (
     absorption_coefficient,
     surface_impedance
 )
+
+from .calibration import (
+    MicPositionFitResult,
+    PhaseDelayFitResult,
+    LoopbackDelayResult,
+    fit_mic_positions_rigid,
+    fit_phase_delay_rigid,
+    loopback_delay_test,
+)

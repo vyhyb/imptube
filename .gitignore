@@ -7,3 +7,4 @@ tests.ipynb
 measurement_dev.ipynb
 /bme280
 /bme280/*
+/*/__pycache__/*

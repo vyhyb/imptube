@@ -20,6 +20,7 @@ from imptube.processing import (
     absorption_coefficient,
     surface_impedance
 )
+from imptube.processing.signal_proc import wave_sum
 from typing import Protocol
 import logging
 
@@ -224,8 +225,7 @@ class Measurement:
         self.sweep = filtered_sweep
         return filtered_sweep
 
-    def measure(self,
-            ) -> tuple[np.ndarray, int]:
+    def measure(self, n_measurements: int = 1) -> tuple[np.ndarray, int]:
         """Performs measurement using playrec with current sweep settings.
         
         Returns
@@ -235,12 +235,21 @@ class Measurement:
         fs : int
             sampling rate
         """
+        _sweep = self.sweep.copy()
+        _sweep = np.tile(_sweep, n_measurements)
+
         data = sd.playrec(
-            self.sweep, 
+            _sweep, 
             input_mapping=self.channels_in, 
             output_mapping=self.channels_out,
             dtype=np.float32)
         sd.wait()
+
+        # reshape data to have shape (n_measurements, n_samples_per_measurement, n_channels)
+        data = data.reshape(n_measurements, len(self.sweep), -1)
+        data = np.mean(data, axis=0) # average measurements
+        data = data[:len(self.sweep)] # remove the part of the recording that corresponds to the silence at the end of the sweep
+
         self.data = np.asarray(data)
         
         return self.data, self.fs
@@ -331,10 +340,7 @@ class Measurement:
             np.ndarray
                 incident pressure spectrum
             """
-            return pressure / (
-                np.exp(-1j * wavenumber * distance) 
-                + reflection_factor * np.exp(1j * wavenumber * distance)
-            )
+            return pressure / wave_sum(distance, reflection_factor, wavenumber)
         
         sweep_spectrum = np.fft.rfft(self.sweep.copy())
         # calculate incident pressure
@@ -381,11 +387,13 @@ class Tube:
             further_mic_dist : float, #x_1
             closer_mic_dist : float, #x_2
             freq_limit : int,
+            diameter : float
             ):
         self.further_mic_dist = further_mic_dist
         self.closer_mic_dist = closer_mic_dist
         self.mic_spacing = further_mic_dist - closer_mic_dist
         self.freq_limit = freq_limit
+        self.diameter = diameter
 
 class Sample:
     """A class representing a sample and its boundary conditions as well as
@@ -466,17 +474,16 @@ class Sample:
                     break
                 else:
                     cal_data[c-1] = []
-                    for _ in range(m.sub_measurements):
-                        data, _ = m.measure()
-                        cal_data[c-1].append(data)
-                        sleep(0.5)
+                    data, _ = m.measure(m.sub_measurements)
+                    cal_data[c-1] = data.T
+                    sleep(0.5)
             if input("Repeat calibration process? [y/N]").lower() == "y":
                 continue
             else:
                 running = False
             input("Move the microphones to original position before measurement!")
         
-        cal_data = [np.mean(cal_data[0], axis=0).T, np.mean(cal_data[1], axis=0).T]
+        # cal_data = [np.mean(cal_data[0], axis=0).T, np.mean(cal_data[1], axis=0).T]
 
         if thd_filter:
             cal_data[0] = harmonic_distortion_filter(
@@ -529,13 +536,11 @@ class Sample:
         """
         m = self.measurement
         def _measure():
-            sub_measurement_data = []
-            for _ in range(m.sub_measurements):
-                data, fs = m.measure()
-                sub_measurement_data.append(data)
-                sleep(0.5)
+            data, _ = m.measure(m.sub_measurements)
+            sleep(0.5)
             
-            avg_data = np.mean(sub_measurement_data, axis=0).T
+            # avg_data = np.mean(sub_measurement_data, axis=0).T
+            avg_data = data.T
 
             if thd_filter:
                 avg_data = harmonic_distortion_filter(
@@ -616,9 +621,22 @@ class Sample:
         _freqs = self.freqs[f_low_idx:f_high_idx]
         _tf_corrected = self.tf_corrected[f_low_idx:f_high_idx]
 
-        tf_incident, tf_reflected = tf_i_r(self.temperature, _freqs, self.tube.mic_spacing)
+        tf_incident, tf_reflected = tf_i_r(
+                    self.temperature,
+                    _freqs,
+                    self.tube.mic_spacing,
+                    self.tube.diameter
+                )
 
-        rf = reflection_factor(tf_incident, tf_reflected, _tf_corrected, self.temperature, _freqs, self.tube.further_mic_dist)
+        rf = reflection_factor(
+                    tf_incident,
+                    tf_reflected,
+                    _tf_corrected,
+                    self.temperature,
+                    _freqs,
+                    self.tube.further_mic_dist,
+                    self.tube.diameter
+                )
         an = absorption_coefficient(rf)
         zs = surface_impedance(rf, self.temperature, self.atm_pressure)
 

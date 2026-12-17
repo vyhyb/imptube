@@ -87,12 +87,12 @@ def test_calibration_factor_shape():
 
 def test_wave_propagation_related_shapes():
     freqs = np.linspace(10, 3000, 200)
-    tf_i, tf_r = tf_i_r(temperature=23.0, freqs=freqs, s=0.03)
+    tf_i, tf_r = tf_i_r(temperature=23.0, freqs=freqs, s=0.03, diameter=0.1)
     assert tf_i.shape == freqs.shape
     assert tf_r.shape == freqs.shape
 
     tf12 = 0.3 * tf_i + 0.2 * tf_r
-    rf = reflection_factor(tf_i, tf_r, tf12, 23.0, freqs, x1=0.08)
+    rf = reflection_factor(tf_i, tf_r, tf12, 23.0, freqs, x1=0.08, diameter=0.1)
     alpha = absorption_coefficient(rf)
     z = surface_impedance(rf, 23.0, 101325.0)
 
@@ -157,7 +157,7 @@ def test_sample_calculate_alpha_returns_expected_tuple_shapes():
     n = 300
     freqs = np.linspace(1.0, 5000.0, n)
 
-    tube = Tube(further_mic_dist=0.10, closer_mic_dist=0.06, freq_limit=4500)
+    tube = Tube(further_mic_dist=0.10, closer_mic_dist=0.06, freq_limit=4500, diameter=0.1)
     sample = Sample(
         name="dummy",
         tube=tube,
@@ -186,7 +186,7 @@ def test_sample_calculate_alpha_returns_expected_tuple_shapes():
 
 
 def test_sample_calculate_alpha_raises_when_tf_missing():
-    tube = Tube(further_mic_dist=0.10, closer_mic_dist=0.06, freq_limit=4500)
+    tube = Tube(further_mic_dist=0.10, closer_mic_dist=0.06, freq_limit=4500, diameter=0.1)
     sample = Sample(
         name="dummy",
         tube=tube,

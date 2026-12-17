@@ -35,18 +35,21 @@ def spectral_filtering(arr: np.ndarray, low_pass: int, nperseg: int=64) -> np.nd
 
 def noise_filtering(
         arr: np.ndarray,
-        len_win: int=4800,
+        len_win: int=9600,
         alpha: float=0.8
         ) -> np.ndarray:
     """Suitable for H(f) noise filtering.
     It takes the input array, calculates the iFFT, windows the peak, and then FFTs it back.
     """
     arr = np.fft.ifft(arr)
+    # find peak
+    peak_idx = np.argmax(np.abs(arr))
+    print(f"Peak index: {peak_idx}, Peak value: {arr[peak_idx]}")
     # 100ms window
     win = windows.tukey(len_win, alpha=alpha)
     window = np.zeros_like(arr)
     window[:len(win)] = win
-    window = np.roll(window, -int(len(win)/2))
+    window = np.roll(window, peak_idx-int(len(win)/2))
 
     arr = arr * window
     return np.fft.fft(arr)
